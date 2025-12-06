@@ -1,0 +1,1 @@
+# Script to validate 50 locations < 200ms

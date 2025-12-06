@@ -1,0 +1,8 @@
+Subject: Urgent Order for Tomorrow
+Hi Team,
+Please arrange a pickup from 123 Industrial Pkwy, Wilmington, DE (Lat: 39.7, Lon: -75.5) 
+going to 456 Market St, Philadelphia, PA (Lat: 39.9, Lon: -75.1).
+The cargo is 500kg of electronics.
+It needs to be picked up between 8:00 AM and 10:00 AM.
+Thanks,
+Client X

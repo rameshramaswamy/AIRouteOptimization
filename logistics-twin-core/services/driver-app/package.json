@@ -1,0 +1,18 @@
+{
+  "name": "logistics-driver-app",
+  "version": "0.0.1",
+  "private": true,
+  "scripts": {
+    "start": "expo start",
+    "android": "expo start --android",
+    "ios": "expo start --ios"
+  },
+  "dependencies": {
+    "react": "18.2.0",
+    "react-native": "0.72.3",
+    "expo": "~49.0.0",
+    "expo-location": "~16.1.0",
+    "expo-camera": "~13.4.2",
+    "axios": "^1.4.0"
+  }
+}

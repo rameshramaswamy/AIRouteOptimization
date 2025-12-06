@@ -1,0 +1,120 @@
+version: "3.8"
+services:
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    command: redis-server --save 60 1 --loglevel warning
+  db:
+    image: postgis/postgis:15-3.3
+    environment:
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: logistics_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  osrm-backend:
+    image: osrm/osrm-backend
+    ports:
+      - "5000:5000"
+    volumes:
+      - ./data/osrm:/data
+    command: "osrm-routed --algorithm ch --max-table-size 1000 /data/delaware-latest.osrm"
+    # Note: Requires data preprocessing (see scripts/setup_osrm.sh)
+
+  geo-engine:
+    build:
+      context: ../services/geo-engine
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: postgresql://user:password@db:5432/logistics_db
+      OSRM_URL: http://osrm-backend:5000
+    depends_on:
+      - db
+      - osrm-backend
+      - redis
+
+  optimizer-engine:
+    build:
+      context: ../services/optimizer-engine
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      OSRM_URL: http://osrm-backend:5000
+    depends_on:
+      - redis
+      - osrm-backend
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1G
+  dashboard:
+    build:
+      context: ../services/operator-dashboard
+    ports:
+      - "3000:80"
+    depends_on:
+      - geo-engine
+
+  ollama:
+      image: ollama/ollama:latest
+      ports:
+        - "11434:11434"
+      environment:
+      - OLLAMA_KEEP_ALIVE=24h  # Keep model loaded for 24 hours
+      volumes:
+        - ollama_data:/root/.ollama
+      # Uncomment 'deploy' section if you have NVIDIA GPUs set up on your host
+      # deploy:
+      #   resources:
+      #     reservations:
+      #       devices:
+      #         - driver: nvidia
+      #           count: 1
+      #           capabilities: [gpu]
+
+    ai-agent:
+      build:
+        context: ../services/ai-agent
+      ports:
+        - "8001:8000" # Mapped to 8001 to avoid conflict with Geo Engine (8000)
+      environment:
+        LLM_BASE_URL: http://ollama:11434/v1
+        LLM_MODEL: llama3
+        GEO_ENGINE_URL: http://geo-engine:8000
+      depends_on:
+        - ollama
+        - redis
+
+  ai-agent-worker:
+    build:
+      context: ../services/ai-agent
+    command: celery -A src.entrypoints.worker worker --loglevel=info
+    environment:
+      # ... same env vars ...
+      LLM_BASE_URL: http://ollama:11434/v1 # Internal Docker Network
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      - ollama
+      - redis
+
+  event-loop:
+    build:
+      context: ../services/event-loop
+    ports:
+      - "8002:8002"       # HTTP API (Mobile App)
+      - "5005:5005/udp"   # UDP Listener (GPS Trackers)
+    environment:
+      GEO_ENGINE_URL: http://geo-engine:8000
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      - geo-engine
+      - redis
+
+volumes:
+  postgres_data:
+  ollama_data:
